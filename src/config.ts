@@ -21,6 +21,7 @@ export type AppConfig = {
   httpsKeyPath: string;
   cursorHookPath: string;
   claudeHookPath: string;
+  zcodeHookPath: string;
   qoderLogPath: string | undefined;
   /** Hook/event names enabled for Cursor terminal forwarder. */
   cursorEnabledEvents: string[];
@@ -30,6 +31,8 @@ export type AppConfig = {
   cursorAdapterEnabled: boolean;
   /** Whether to register Claude hook adapter. */
   claudeAdapterEnabled: boolean;
+  /** Whether to register ZCode hook adapter. */
+  zcodeAdapterEnabled: boolean;
   /** Whether to register Qoder log adapter. */
   qoderAdapterEnabled: boolean;
   dedupeWindowMs: number;
@@ -53,6 +56,8 @@ export type AppConfig = {
   wecomEnabled: boolean;
   /** Custom notification titles keyed by hook_event_name (e.g. Stop, Notification). */
   claudeEventTitles: Record<string, string>;
+  /** Custom notification titles keyed by ZCode hook_event_name (e.g. PermissionRequest, Stop). */
+  zcodeEventTitles: Record<string, string>;
 };
 
 function numEnv(name: string, fallback: number): number {
@@ -75,6 +80,7 @@ export function loadConfig(): AppConfig {
   const httpsKeyPath = process.env.AGENTWAKE_HTTPS_KEY_PATH ?? homePath("certs", "dev-key.pem");
   const cursorHookPath = process.env.AGENTWAKE_CURSOR_HOOK_PATH ?? "/hooks/cursor";
   const claudeHookPath = process.env.AGENTWAKE_CLAUDE_HOOK_PATH ?? "/hooks/claude";
+  const zcodeHookPath = process.env.AGENTWAKE_ZCODE_HOOK_PATH ?? "/hooks/zcode";
   const qoderLogPath = process.env.AGENTWAKE_QODER_LOG_PATH;
   const dedupeWindowMs = numEnv("AGENTWAKE_DEDUPE_WINDOW_MS", 10_000);
   const rateLimitWindowMs = numEnv("AGENTWAKE_RATE_LIMIT_WINDOW_MS", 10_000);
@@ -111,21 +117,26 @@ export function loadConfig(): AppConfig {
   const wecomEnabled = boolEnv("AGENTWAKE_WECOM_ENABLED", true);
   const cursorAdapterEnabled = boolEnv("AGENTWAKE_CURSOR_ENABLED", true);
   const claudeAdapterEnabled = boolEnv("AGENTWAKE_CLAUDE_ENABLED", true);
+  const zcodeAdapterEnabled = boolEnv("AGENTWAKE_ZCODE_ENABLED", true);
   const qoderAdapterEnabled = boolEnv("AGENTWAKE_QODER_ENABLED", true);
 
-  const claudeEventTitles: Record<string, string> = {};
-  const titlePrefix = "AGENTWAKE_CLAUDE_TITLE_";
-  for (const [key, val] of Object.entries(process.env)) {
-    if (key.startsWith(titlePrefix) && val) {
-      // e.g. AGENTWAKE_CLAUDE_TITLE_STOP → "Stop"
-      const eventName = key.slice(titlePrefix.length);
-      // Convert UPPER_CASE env key to PascalCase hook name
-      const hookName = eventName
-        .toLowerCase()
-        .replace(/(^|_)([a-z])/g, (_m, _sep, c: string) => c.toUpperCase());
-      claudeEventTitles[hookName] = val;
+  // e.g. AGENTWAKE_CLAUDE_TITLE_STOP / AGENTWAKE_ZCODE_TITLE_PERMISSION_REQUEST → "Stop" / "PermissionRequest"
+  const collectEventTitles = (prefix: string): Record<string, string> => {
+    const titles: Record<string, string> = {};
+    for (const [key, val] of Object.entries(process.env)) {
+      if (key.startsWith(prefix) && val) {
+        // Convert UPPER_CASE env key to PascalCase hook name
+        const eventName = key.slice(prefix.length);
+        const hookName = eventName
+          .toLowerCase()
+          .replace(/(^|_)([a-z])/g, (_m, _sep, c: string) => c.toUpperCase());
+        titles[hookName] = val;
+      }
     }
-  }
+    return titles;
+  };
+  const claudeEventTitles = collectEventTitles("AGENTWAKE_CLAUDE_TITLE_");
+  const zcodeEventTitles = collectEventTitles("AGENTWAKE_ZCODE_TITLE_");
 
   return {
     host,
@@ -135,11 +146,13 @@ export function loadConfig(): AppConfig {
     httpsKeyPath,
     cursorHookPath,
     claudeHookPath,
+    zcodeHookPath,
     qoderLogPath,
     cursorEnabledEvents: [...DEFAULT_EDITOR_HOOK_EVENTS],
     qoderEnabledEvents: [...DEFAULT_EDITOR_HOOK_EVENTS],
     cursorAdapterEnabled,
     claudeAdapterEnabled,
+    zcodeAdapterEnabled,
     qoderAdapterEnabled,
     dedupeWindowMs,
     rateLimitWindowMs,
@@ -161,5 +174,6 @@ export function loadConfig(): AppConfig {
     feishuEnabled,
     wecomEnabled,
     claudeEventTitles,
+    zcodeEventTitles,
   };
 }

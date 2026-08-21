@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A cross-editor AI programming notification gateway. Supports Cursor / Claude Code / Qoder. Real-time push notifications to desktop, mobile, and IM groups when AI tasks are completed, abnormally terminated, or waiting for authorization.
+A cross-editor AI programming notification gateway. Supports Cursor / Claude Code / ZCode / Qoder. Real-time push notifications to desktop, mobile, and IM groups when AI tasks are completed, abnormally terminated, or waiting for authorization.
 
 ## Preview
 
@@ -20,7 +20,7 @@ A cross-editor AI programming notification gateway. Supports Cursor / Claude Cod
 
 ## Core Features
 
-- **Multi-editor Support** — Cursor Hook, Claude Code Hook, Qoder log listening
+- **Multi-editor Support** — Cursor Hook, Claude Code Hook, ZCode Hook, Qoder log listening
 - **Multi-channel Notifications** — Desktop system notifications, PWA web push, DingTalk, Feishu, WeCom
 - **Claude Code Deep Integration** — Supports all Hook events like Stop / Notification / StopFailure / SessionEnd, customizable notification titles for each event
 - **Mobile Real-time Push** — Built-in PWA Web App, HTTPS + WebSocket millisecond push, supports QR code connection
@@ -50,7 +50,7 @@ agentwake setup    # Interactive setup (~/.agentwake/.env, HTTPS/mkcert, Cursor 
 
 `setup` will guide you through:
 1. Whether to enable HTTPS (optional mkcert certificates)
-2. Select AI tools (Claude Code / Cursor / Qoder)
+2. Select AI tools (Claude Code / Cursor / ZCode / Qoder)
 3. Select event types to listen to (Claude)
 4. Customize notification titles for each event (optional)
 5. Select notification channels (DingTalk / Feishu / WeCom / PWA)
@@ -169,6 +169,24 @@ Supported Hook events:
 2. Keep `agentwake start` running
 3. Automatic notification when Cursor terminal triggers authorization wait
 
+### ZCode
+
+Running `agentwake setup` (select ZCode) will automatically:
+- Generate Hook relay script to `~/.agentwake/hooks/zcode-hook-relay.sh`
+- Write Hook configuration to `~/.zcode/cli/config.json` (sets `hooks.enabled: true`, preserves existing MCP/plugin config)
+
+Supported Hook events:
+
+| Event | Description | Enabled by Default |
+|------|------|---------|
+| PermissionRequest | Waiting for user authorization | Yes |
+| Stop | Task completed | Yes |
+| PostToolUseFailure | Tool call failed | Yes |
+| SessionStart | Session started | No |
+| UserPromptSubmit | User submitted a prompt | No (ignored by gateway) |
+| PreToolUse | Before tool use | No (ignored by gateway) |
+| PostToolUse | After tool use | No (ignored by gateway) |
+
 ### Qoder
 
 Automatically discover log directory, or specify manually:
@@ -188,6 +206,8 @@ AGENTWAKE_CLAUDE_TITLE_STOP=AI Done
 AGENTWAKE_CLAUDE_TITLE_STOP_FAILURE=AI Failed
 AGENTWAKE_CLAUDE_TITLE_NOTIFICATION=AI Needs Attention
 AGENTWAKE_CLAUDE_TITLE_SESSION_END=Session Ended
+AGENTWAKE_ZCODE_TITLE_STOP=ZCode Done
+AGENTWAKE_ZCODE_TITLE_PERMISSION_REQUEST=ZCode Needs Approval
 ```
 
 Events without configured titles will use default titles.
@@ -217,6 +237,8 @@ Your phone needs to trust the local HTTPS certificate to receive Service Worker 
 | `AGENTWAKE_HTTPS_KEY_PATH` | `certs/dev-key.pem` | HTTPS private key path |
 | `AGENTWAKE_CURSOR_ENABLED` | `1` | Enable Cursor hook adapter (`0` to disable) |
 | `AGENTWAKE_CLAUDE_ENABLED` | `1` | Enable Claude hook adapter (`0` to disable) |
+| `AGENTWAKE_ZCODE_ENABLED` | `1` | Enable ZCode hook adapter (`0` to disable) |
+| `AGENTWAKE_ZCODE_HOOK_PATH` | `/hooks/zcode` | ZCode hook endpoint path |
 | `AGENTWAKE_QODER_ENABLED` | `1` | Enable Qoder log adapter (`0` to disable) |
 | `AGENTWAKE_DESKTOP_ENABLED` | `1` | Enable desktop system notifications (`0` to disable) |
 | `AGENTWAKE_PWA_ENABLED` | `0` | Enable PWA/WebSocket push (`1` to enable; HTTPS recommended for mobile push) |
@@ -229,6 +251,7 @@ Your phone needs to trust the local HTTPS certificate to receive Service Worker 
 | `AGENTWAKE_WECOM_ENABLED` | `1` | Enable WeCom notifications (`0` to disable) |
 | `AGENTWAKE_WECOM_WEBHOOK` | — | WeCom Webhook URL |
 | `AGENTWAKE_CLAUDE_TITLE_*` | — | Claude event custom titles |
+| `AGENTWAKE_ZCODE_TITLE_*` | — | ZCode event custom titles |
 | `AGENTWAKE_DEDUPE_WINDOW_MS` | `10000` | Deduplication window (ms) |
 | `AGENTWAKE_RATE_LIMIT_WINDOW_MS` | `10000` | Rate limit window (ms) |
 | `AGENTWAKE_RATE_LIMIT_MAX_EVENTS` | `40` | Max events within window |
@@ -253,7 +276,7 @@ npm test         # Run tests
 
 ```
 src/
-  adapters/       # Input adapters (Cursor / Claude / Qoder)
+  adapters/       # Input adapters (Cursor / Claude / ZCode / Qoder)
   gateway/        # Core gateway (Adapter registration, event routing)
   notifiers/      # Notification dispatchers (Desktop / WebSocket / DingTalk / Feishu / WeCom)
   installers/     # Hook auto-installers

@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-跨编辑器的 AI 编程通知网关。支持 Cursor / Claude Code / Qoder，当 AI 任务完成、异常终止或等待授权时，实时推送通知到桌面、手机和 IM 群。
+跨编辑器的 AI 编程通知网关。支持 Cursor / Claude Code / ZCode / Qoder，当 AI 任务完成、异常终止或等待授权时，实时推送通知到桌面、手机和 IM 群。
 
 ## 效果预览
 
@@ -20,7 +20,7 @@
 
 ## 核心特性
 
-- **多编辑器支持** — Cursor Hook、Claude Code Hook、Qoder 日志监听
+- **多编辑器支持** — Cursor Hook、Claude Code Hook、ZCode Hook、Qoder 日志监听
 - **多通知渠道** — 桌面系统通知、PWA 网页推送、钉钉、飞书、企业微信
 - **Claude Code 深度集成** — 支持 Stop / Notification / StopFailure / SessionEnd 等全部 Hook 事件，可自定义每个事件的通知标题
 - **移动端实时推送** — 内置 PWA Web App，HTTPS + WebSocket 毫秒级推送，支持扫码连接
@@ -50,7 +50,7 @@ agentwake setup    # 交互式配置（~/.agentwake/.env、HTTPS/mkcert、Cursor
 
 `setup` 会引导你完成：
 1. 是否启用 HTTPS（可选 mkcert 证书）
-2. 选择 AI 工具（Claude Code / Cursor / Qoder）
+2. 选择 AI 工具（Claude Code / Cursor / ZCode / Qoder）
 3. 选择监听的事件类型（Claude）
 4. 自定义每个事件的通知标题（可选）
 5. 选择通知渠道（钉钉 / 飞书 / 企业微信 / PWA）
@@ -169,6 +169,24 @@ AGENTWAKE_WECOM_WEBHOOK=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx
 2. 保持 `agentwake start` 运行
 3. Cursor 终端触发授权等待时自动通知
 
+### ZCode
+
+运行 `agentwake setup`（勾选 ZCode）会自动完成以下操作：
+- 生成 Hook 转发脚本到 `~/.agentwake/hooks/zcode-hook-relay.sh`
+- 写入 Hook 配置到 `~/.zcode/cli/config.json`（自动设置 `hooks.enabled: true`，保留已有 MCP / 插件配置）
+
+支持的 Hook 事件：
+
+| 事件 | 说明 | 默认启用 |
+|------|------|---------|
+| PermissionRequest | 等待用户授权 | 是 |
+| Stop | 任务完成 | 是 |
+| PostToolUseFailure | 工具调用失败 | 是 |
+| SessionStart | 会话开始 | 否 |
+| UserPromptSubmit | 用户提交提问 | 否（网关忽略） |
+| PreToolUse | 工具调用前 | 否（网关忽略） |
+| PostToolUse | 工具调用后 | 否（网关忽略） |
+
 ### Qoder
 
 自动发现日志目录，或手动指定：
@@ -188,6 +206,8 @@ AGENTWAKE_CLAUDE_TITLE_STOP=AI搞定了
 AGENTWAKE_CLAUDE_TITLE_STOP_FAILURE=AI挂了
 AGENTWAKE_CLAUDE_TITLE_NOTIFICATION=AI喊你看一眼
 AGENTWAKE_CLAUDE_TITLE_SESSION_END=会话结束了
+AGENTWAKE_ZCODE_TITLE_STOP=ZCode搞定了
+AGENTWAKE_ZCODE_TITLE_PERMISSION_REQUEST=ZCode等你授权
 ```
 
 未配置的事件使用默认标题。
@@ -217,6 +237,8 @@ AGENTWAKE_CLAUDE_TITLE_SESSION_END=会话结束了
 | `AGENTWAKE_HTTPS_KEY_PATH` | `certs/dev-key.pem` | HTTPS 私钥路径 |
 | `AGENTWAKE_CURSOR_ENABLED` | `1` | 是否启用 Cursor Hook 适配器（`0` 关闭） |
 | `AGENTWAKE_CLAUDE_ENABLED` | `1` | 是否启用 Claude Hook 适配器（`0` 关闭） |
+| `AGENTWAKE_ZCODE_ENABLED` | `1` | 是否启用 ZCode Hook 适配器（`0` 关闭） |
+| `AGENTWAKE_ZCODE_HOOK_PATH` | `/hooks/zcode` | ZCode Hook 接收路径 |
 | `AGENTWAKE_QODER_ENABLED` | `1` | 是否启用 Qoder 日志适配器（`0` 关闭） |
 | `AGENTWAKE_DESKTOP_ENABLED` | `1` | 是否启用桌面系统通知（`0` 关闭） |
 | `AGENTWAKE_PWA_ENABLED` | `0` | 是否启用 PWA/WebSocket 推送（`1` 开启；手机推送建议配 HTTPS） |
@@ -229,6 +251,7 @@ AGENTWAKE_CLAUDE_TITLE_SESSION_END=会话结束了
 | `AGENTWAKE_WECOM_ENABLED` | `1` | 是否启用企业微信通知（`0` 关闭） |
 | `AGENTWAKE_WECOM_WEBHOOK` | — | 企业微信 Webhook URL |
 | `AGENTWAKE_CLAUDE_TITLE_*` | — | Claude 事件自定义标题 |
+| `AGENTWAKE_ZCODE_TITLE_*` | — | ZCode 事件自定义标题 |
 | `AGENTWAKE_DEDUPE_WINDOW_MS` | `10000` | 去重窗口（毫秒） |
 | `AGENTWAKE_RATE_LIMIT_WINDOW_MS` | `10000` | 限流窗口（毫秒） |
 | `AGENTWAKE_RATE_LIMIT_MAX_EVENTS` | `40` | 窗口内最大事件数 |
@@ -253,7 +276,7 @@ npm test         # 运行测试
 
 ```
 src/
-  adapters/       # 输入适配器（Cursor / Claude / Qoder）
+  adapters/       # 输入适配器（Cursor / Claude / ZCode / Qoder）
   gateway/        # 核心网关（Adapter 注册、事件路由）
   notifiers/      # 通知分发（桌面 / WebSocket / 钉钉 / 飞书 / 企业微信）
   installers/     # Hook 自动安装器

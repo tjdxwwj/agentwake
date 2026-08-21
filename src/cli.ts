@@ -7,7 +7,7 @@ function printHelp(): void {
   console.log(`agentwake CLI
 
 Usage:
-  agentwake setup                       交互式配置向导（含 ~/.agentwake/.env、HTTPS/mkcert、Cursor hooks）
+  agentwake setup                       交互式配置向导（含 ~/.agentwake/.env、HTTPS/mkcert、Cursor/ZCode hooks）
   agentwake start [--host <host>] [--port <port>]  启动服务
   agentwake notify-test                 发送一条测试桌面通知（排查通知权限与 AGENTWAKE_DESKTOP_*）
   agentwake clean [--yes]               卸载 Hook、删除 ~/.agentwake、清理当前项目 Cursor/Qoder 残留

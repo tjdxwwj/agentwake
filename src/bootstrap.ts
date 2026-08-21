@@ -6,6 +6,7 @@ import express, { type Express } from "express";
 import { createClaudeHookAdapter } from "./adapters/claude/claude-hook-adapter";
 import { createCursorHookAdapter } from "./adapters/cursor/cursor-hook-adapter";
 import { createQoderLogAdapter } from "./adapters/qoder/qoder-log-adapter";
+import { createZcodeHookAdapter } from "./adapters/zcode/zcode-hook-adapter";
 import type { AppConfig } from "./config";
 import { createNotifyEvent, type NotifyEvent } from "./domain/notify-event";
 import type { GatewayAdapter } from "./gateway/adapter";
@@ -87,6 +88,7 @@ export function createGateway(config: AppConfig, overrides?: GatewayOverrides): 
     [
       ...(config.cursorAdapterEnabled ? [createCursorHookAdapter()] : []),
       ...(config.claudeAdapterEnabled ? [createClaudeHookAdapter()] : []),
+      ...(config.zcodeAdapterEnabled ? [createZcodeHookAdapter()] : []),
       ...(config.qoderAdapterEnabled ? [createQoderLogAdapter()] : []),
     ];
   for (const adapter of adapters) {
@@ -103,9 +105,11 @@ export function createGateway(config: AppConfig, overrides?: GatewayOverrides): 
       wsPath: config.wsPath,
       cursorHookPath: config.cursorHookPath,
       claudeHookPath: config.claudeHookPath,
+      zcodeHookPath: config.zcodeHookPath,
       adapters: {
         cursor: config.cursorAdapterEnabled,
         claude: config.claudeAdapterEnabled,
+        zcode: config.zcodeAdapterEnabled,
         qoder: config.qoderAdapterEnabled,
       },
     });
