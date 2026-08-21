@@ -41,7 +41,9 @@ describe("ZcodeInstaller", () => {
     const events = config.hooks.events;
     expect(Object.keys(events).sort()).toEqual(["PermissionRequest", "Stop"]);
     for (const group of [events.PermissionRequest[0], events.Stop[0]]) {
-      expect(group.matcher).toBe("");
+      // matcher must be absent (not "") — an empty-string matcher makes ZCode
+      // reject the whole config file (config.file.invalid).
+      expect(group.matcher).toBeUndefined();
       expect(group.hooks.length).toBe(1);
       const hook = group.hooks[0];
       expect(hook.type).toBe("command");

@@ -116,7 +116,8 @@ exit 0
 
   private createHookGroup(): Record<string, unknown> {
     return {
-      matcher: "",
+      // matcher must be OMITTED for match-all: ZCode rejects the whole config
+      // file when matcher is present but shorter than 1 character.
       hooks: [
         {
           type: "command",
