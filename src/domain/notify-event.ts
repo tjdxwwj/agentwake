@@ -1,4 +1,4 @@
-export type EditorKind = "cursor" | "claude-code" | "qoder" | "unknown";
+export type EditorKind = "cursor" | "claude-code" | "qoder" | "zcode" | "unknown";
 
 export type NotifyLevel = "info" | "warn" | "error" | "critical";
 

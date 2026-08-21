@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ClaudeCodeInstaller } from "./installers/claude-code-installer";
+import { ZcodeInstaller } from "./installers/zcode-installer";
 import { ensureHome, homePath } from "./paths";
 import {
   ensureCursorShellHooks,
@@ -19,6 +20,18 @@ const CLAUDE_CODE_EVENTS = [
   { name: "StopFailure — 任务失败停止时", value: "StopFailure", defaultEnabled: true },
   { name: "SessionEnd — 会话结束时", value: "SessionEnd", defaultEnabled: true },
   { name: "SessionStart — 会话开始时", value: "SessionStart", defaultEnabled: false },
+  { name: "PreToolUse — 工具调用前", value: "PreToolUse", defaultEnabled: false },
+  { name: "PostToolUse — 工具调用后", value: "PostToolUse", defaultEnabled: false },
+];
+
+// ZCode 支持的 Hook 事件与 Claude 不完全一致：无 Notification/StopFailure，
+// 对应语义为 PermissionRequest（等待授权）与 PostToolUseFailure（工具调用失败）。
+const ZCODE_EVENTS = [
+  { name: "PermissionRequest — 等待用户授权时", value: "PermissionRequest", defaultEnabled: true },
+  { name: "Stop — 任务完成停止时", value: "Stop", defaultEnabled: true },
+  { name: "PostToolUseFailure — 工具调用失败时", value: "PostToolUseFailure", defaultEnabled: true },
+  { name: "SessionStart — 会话开始时", value: "SessionStart", defaultEnabled: false },
+  { name: "UserPromptSubmit — 用户提交提问时", value: "UserPromptSubmit", defaultEnabled: false },
   { name: "PreToolUse — 工具调用前", value: "PreToolUse", defaultEnabled: false },
   { name: "PostToolUse — 工具调用后", value: "PostToolUse", defaultEnabled: false },
 ];
@@ -113,12 +126,14 @@ export async function runSetup(): Promise<void> {
     choices: [
       { name: "Claude Code", value: "claude-code", checked: true },
       { name: "Cursor", value: "cursor", checked: true },
+      { name: "ZCode", value: "zcode", checked: false },
       { name: "Qoder", value: "qoder", checked: false },
     ],
   });
 
   const wantClaude = aiTools.includes("claude-code");
   const wantCursor = aiTools.includes("cursor");
+  const wantZcode = aiTools.includes("zcode");
   const wantQoder = aiTools.includes("qoder");
 
   let qoderLogPathInput = "";
@@ -136,6 +151,20 @@ export async function runSetup(): Promise<void> {
       message: "选择要监听的 Claude Code 事件",
       required: false,
       choices: CLAUDE_CODE_EVENTS.map((e) => ({
+        name: e.name,
+        value: e.value,
+        checked: e.defaultEnabled,
+      })),
+    });
+  }
+
+  // Step 2.1: Select ZCode events (if applicable)
+  let selectedZcodeEvents: string[] = [];
+  if (wantZcode) {
+    selectedZcodeEvents = await checkbox({
+      message: "选择要监听的 ZCode 事件",
+      required: false,
+      choices: ZCODE_EVENTS.map((e) => ({
         name: e.name,
         value: e.value,
         checked: e.defaultEnabled,
@@ -175,6 +204,37 @@ export async function runSetup(): Promise<void> {
     }
   }
 
+  // Step 2.6: Customize ZCode notification titles per event
+  if (selectedZcodeEvents.length > 0) {
+    const wantCustom = await confirm({
+      message: "是否自定义 ZCode 每个事件的通知标题？（否则使用默认标题）",
+      default: false,
+    });
+    if (wantCustom) {
+      const defaultTitles: Record<string, string> = {
+        PermissionRequest: "ZCode: 需要你的授权",
+        Stop: "ZCode: 任务完成",
+        PostToolUseFailure: "ZCode: 工具调用失败",
+        SessionStart: "ZCode: 会话已开始",
+        UserPromptSubmit: "ZCode: 用户提交提问",
+        PreToolUse: "ZCode: 工具调用前",
+        PostToolUse: "ZCode: 工具调用后",
+      };
+      for (const evt of selectedZcodeEvents) {
+        const defaultTitle = defaultTitles[evt] ?? `ZCode: ${evt}`;
+        const title = await input({
+          message: `ZCode "${evt}" 事件的通知标题：`,
+          default: defaultTitle,
+        });
+        if (title !== defaultTitle) {
+          // AGENTWAKE_ZCODE_TITLE_STOP, AGENTWAKE_ZCODE_TITLE_PERMISSION_REQUEST, etc.
+          const envKey = `AGENTWAKE_ZCODE_TITLE_${evt.replace(/([A-Z])/g, "_$1").replace(/^_/, "").toUpperCase()}`;
+          eventTitleVars[envKey] = title;
+        }
+      }
+    }
+  }
+
   // Step 3: Select notification channels
   const channels = await checkbox({
     message: "选择通知渠道（桌面通知默认开启；PWA 默认关闭，需 HTTPS 时建议开启）",
@@ -192,6 +252,7 @@ export async function runSetup(): Promise<void> {
   const envVars: Record<string, string> = {};
   envVars.AGENTWAKE_CURSOR_ENABLED = wantCursor ? "1" : "0";
   envVars.AGENTWAKE_CLAUDE_ENABLED = wantClaude ? "1" : "0";
+  envVars.AGENTWAKE_ZCODE_ENABLED = wantZcode ? "1" : "0";
   envVars.AGENTWAKE_QODER_ENABLED = wantQoder ? "1" : "0";
 
   if (channels.includes("dingtalk")) {
@@ -257,6 +318,26 @@ export async function runSetup(): Promise<void> {
     await installer.install(selectedEvents);
     console.log(`✅ Claude Code hooks 已安装 (${selectedEvents.length} 个事件)`);
     console.log(`   脚本路径: ${path.join(os.homedir(), ".agentwake", "hooks", "claude-hook-relay.sh")}`);
+  }
+
+  // Step 6.1: Install ZCode hooks
+  if (wantZcode && selectedZcodeEvents.length > 0) {
+    const existing = readEnvFile(envPath);
+    const httpsEnabled = existing.AGENTWAKE_HTTPS_ENABLED === "1";
+    const port = existing.AGENTWAKE_PORT || "3199";
+    const protocol = httpsEnabled ? "https" : "http";
+    const gatewayUrl = `${protocol}://127.0.0.1:${port}`;
+
+    try {
+      const installer = new ZcodeInstaller(gatewayUrl);
+      await installer.install(selectedZcodeEvents);
+      console.log(`✅ ZCode hooks 已安装 (${selectedZcodeEvents.length} 个事件)`);
+      console.log(`   配置文件: ${path.join(os.homedir(), ".zcode", "cli", "config.json")}`);
+      console.log(`   脚本路径: ${path.join(os.homedir(), ".agentwake", "hooks", "zcode-hook-relay.sh")}`);
+    } catch (error) {
+      console.warn(`⚠️  ZCode hooks 安装失败: ${String((error as Error).message)}`);
+      console.warn("   可手动检查 ~/.zcode/cli/config.json 后重试 agentwake setup");
+    }
   }
 
   if (wantCursor) {

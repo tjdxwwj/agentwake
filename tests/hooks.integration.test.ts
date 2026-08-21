@@ -24,6 +24,7 @@ function createTestConfig(): AppConfig {
     httpsKeyPath: "certs/dev-key.pem",
     cursorHookPath: "/hooks/cursor",
     claudeHookPath: "/hooks/claude",
+    zcodeHookPath: "/hooks/zcode",
     qoderLogPath: undefined,
     dedupeWindowMs: 1000,
     rateLimitWindowMs: 1000,
@@ -48,8 +49,10 @@ function createTestConfig(): AppConfig {
     qoderEnabledEvents: ["Notification", "Stop", "StopFailure", "SessionEnd", "SessionStart", "PreToolUse", "PostToolUse"],
     cursorAdapterEnabled: true,
     claudeAdapterEnabled: true,
+    zcodeAdapterEnabled: true,
     qoderAdapterEnabled: true,
     claudeEventTitles: {},
+    zcodeEventTitles: {},
   };
 }
 

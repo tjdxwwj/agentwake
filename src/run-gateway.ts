@@ -60,10 +60,12 @@ export async function runGateway(): Promise<void> {
         httpsEnabled: config.httpsEnabled,
         cursorHookPath: config.cursorHookPath,
         claudeHookPath: config.claudeHookPath,
+        zcodeHookPath: config.zcodeHookPath,
         wsPath: config.wsPath,
         adapters: {
           cursor: config.cursorAdapterEnabled,
           claude: config.claudeAdapterEnabled,
+          zcode: config.zcodeAdapterEnabled,
           qoder: config.qoderAdapterEnabled,
         },
       });

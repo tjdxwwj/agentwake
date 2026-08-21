@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { confirm } from "@inquirer/prompts";
 import { ClaudeCodeInstaller } from "./installers/claude-code-installer";
+import { ZcodeInstaller } from "./installers/zcode-installer";
 import { AGENTWAKE_HOME } from "./paths";
 
 /** True if this Cursor hook command was installed for AgentWake forwarding. */
@@ -94,7 +95,7 @@ export type RunCleanOptions = {
 };
 
 /**
- * Uninstall AgentWake: Claude hooks, Cursor hooks (cwd), ~/.agentwake, local debug/cache files.
+ * Uninstall AgentWake: Claude/ZCode hooks, Cursor hooks (cwd), ~/.agentwake, local debug/cache files.
  * Qoder log tailing uses `AGENTWAKE_QODER_LOG_PATH` in ~/.agentwake/.env — removing the data dir clears it.
  */
 export async function runClean(options: RunCleanOptions): Promise<void> {
@@ -102,7 +103,7 @@ export async function runClean(options: RunCleanOptions): Promise<void> {
 
   if (!yes) {
     const ok = await confirm({
-      message: `将移除 Claude Code 中的 AgentWake Hook、删除数据目录 ${AGENTWAKE_HOME}（含证书与 .env）、并清理当前目录下 Cursor/Qoder 相关配置。是否继续？`,
+      message: `将移除 Claude Code / ZCode 中的 AgentWake Hook、删除数据目录 ${AGENTWAKE_HOME}（含证书与 .env）、并清理当前目录下 Cursor/Qoder 相关配置。是否继续？`,
       default: false,
     });
     if (!ok) {
@@ -114,6 +115,14 @@ export async function runClean(options: RunCleanOptions): Promise<void> {
   const claudeInstaller = new ClaudeCodeInstaller("http://127.0.0.1:3199");
   await claudeInstaller.uninstall();
   console.log("✅ 已从 ~/.claude/settings.json 移除 AgentWake（Claude Code Hook）");
+
+  try {
+    const zcodeInstaller = new ZcodeInstaller("http://127.0.0.1:3199");
+    await zcodeInstaller.uninstall();
+    console.log("✅ 已从 ~/.zcode/cli/config.json 移除 AgentWake（ZCode Hook）");
+  } catch (error) {
+    console.warn(`⚠️  ZCode Hook 移除失败（配置文件未改动）: ${String((error as Error).message)}`);
+  }
 
   const hooksPath = path.join(cwd, ".cursor", "hooks.json");
   const { removed, changed } = cleanCursorHooksJson(hooksPath);
